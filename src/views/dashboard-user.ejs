@@ -1,0 +1,91 @@
+
+<div class="container">
+  <h4>Dashboard - Usuario (debug)</h4>
+  <p>Bienvenido, aquí están tus datos:</p>
+
+  <div id="userData" class="card-panel">
+    <p><strong>Nombre:</strong> <span id="name">-</span></p>
+    <p><strong>Apellido:</strong> <span id="lastName">-</span></p>
+    <p><strong>Email:</strong> <span id="email">-</span></p>
+    <p><strong>Teléfono:</strong> <span id="phoneNumber">-</span></p>
+    <p><strong>Fecha de nacimiento:</strong> <span id="birthdate">-</span></p>
+    <p><strong>Dirección:</strong> <span id="address">-</span></p>
+  </div>
+
+  <div class="section">
+    <a href="/profile" class="btn">Mi cuenta</a>
+    <button id="logoutBtn" class="btn red">Cerrar sesión</button>
+  </div>
+
+  <div class="section">
+    <h6>Debug</h6>
+    <pre id="dbg" style="background:#111;color:#0f0;padding:12px;white-space:pre-wrap;"></pre>
+  </div>
+</div>
+
+<script>
+(function(){
+  function notify(msg){ if(window.M?.toast) M.toast({ html: msg }); else alert(msg); }
+  function getToken(){ return sessionStorage.getItem('token'); }
+  function log(msg){ const el = document.getElementById('dbg'); el.textContent += msg + "\n"; }
+
+  function safeText(id, value){
+    const el = document.getElementById(id);
+    if (!el) { log('[paint] falta #' + id); return; }
+    el.textContent = value ?? '-';
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    const token = getToken();
+    log('[init] token: ' + (token ? token.slice(0,25)+'...' : 'null'));
+    if (!token) { notify('Sin token, inicia sesión'); return (window.location.href='/signIn'); }
+
+    fetch('/api/users/me', { headers: { Authorization: 'Bearer ' + token } })
+      .then(async res => {
+        const headers = {}; res.headers.forEach((v,k) => headers[k] = v);
+        const raw = await res.text();
+
+        log('[/me] status: ' + res.status);
+        log('[/me] headers: ' + JSON.stringify(headers, null, 2));
+        log('[/me] raw: ' + raw);
+
+        if (res.status === 401) {
+          notify('Sesión expirada o inválida');
+          sessionStorage.clear();
+          return (window.location.href='/signIn');
+        }
+        if (!res.ok) {
+          notify('Error al cargar datos (' + res.status + ')');
+          return;
+        }
+
+        let data;
+        try { data = JSON.parse(raw); }
+        catch { notify('Respuesta no-JSON del servidor'); return; }
+
+        // Acepta plano o { user: {...} }
+        const u = (data && (data._id || data.email)) ? data
+                : (data && data.user) ? data.user
+                : null;
+        if (!u) { notify('Formato inesperado de respuesta'); return; }
+
+        // Pintar (sin romper si falta un ID)
+        safeText('name',        u.name || '-');
+        safeText('lastName',    u.lastName || '-');
+        safeText('email',       u.email || '-');
+        safeText('phoneNumber', u.phoneNumber || '-');
+        safeText('birthdate',   u.birthdate ? new Date(u.birthdate).toLocaleDateString() : '-');
+        safeText('address',     u.address || '-');
+      })
+      .catch(err => {
+        log('[fetch THROW] ' + (err?.message || err));
+        notify('No se pudo conectar para cargar tus datos');
+      });
+
+    document.getElementById('logoutBtn')?.addEventListener('click', () => {
+      sessionStorage.clear();
+      window.location.href = '/signIn';
+    });
+  });
+})();
+</script>

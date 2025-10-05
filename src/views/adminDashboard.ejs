@@ -1,0 +1,65 @@
+
+<div class="container">
+  <h4>Dashboard - Administrador</h4>
+  <p>Lista de usuarios registrados:</p>
+
+  <table class="striped highlight">
+    <thead>
+      <tr>
+        <th>Nombre</th>
+        <th>Apellido</th>
+        <th>Email</th>
+        <th>Teléfono</th>
+        <th>Rol</th>
+        <th>Fecha Registro</th>
+      </tr>
+    </thead>
+    <tbody id="userTableBody">
+      <tr><td colspan="6">Cargando usuarios...</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<script>
+  document.addEventListener('DOMContentLoaded', async () => {
+    const token = sessionStorage.getItem('token');
+    if (!token) {
+      window.location.href = '/signIn';
+      return;
+    }
+
+    const res = await fetch('/api/users', {
+      headers: { 'Authorization': `Bearer ${token}` }
+    });
+
+    const tbody = document.getElementById('userTableBody');
+
+    if (res.status === 403) {
+      window.location.href = '/403';
+      return;
+    }
+
+    if (!res.ok) {
+      tbody.innerHTML = '<tr><td colspan="6">Error al cargar usuarios.</td></tr>';
+      return;
+    }
+
+    const users = await res.json();
+    tbody.innerHTML = '';
+
+    users.forEach(u => {
+      const roles = Array.isArray(u.roles) ? u.roles.map(r => r.name || r).join(', ') : u.roles;
+      const birth = new Date(u.createdAt).toLocaleDateString('es-PE');
+      tbody.innerHTML += `
+        <tr>
+          <td>${u.name}</td>
+          <td>${u.lastName}</td>
+          <td>${u.email}</td>
+          <td>${u.phoneNumber || '-'}</td>
+          <td>${roles}</td>
+          <td>${birth}</td>
+        </tr>
+      `;
+    });
+  });
+</script>
